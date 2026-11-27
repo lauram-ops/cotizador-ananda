@@ -99,8 +99,8 @@ VENDIDOS = {23, 26, 29, 33, 44}
 VENDIDOS_AL_INICIO_DE_LISTA = 3   # vendidos cuando arrancó la Lista 2
 VENTAS_POR_LISTA = 3
 INCREMENTO_SIGUIENTE = 1.03
-LISTA_TXT = "Lista de precios 2 (septiembre 2026)"
-LISTA_BADGE = "LISTA 2 · SEP 2026"
+LISTA_TXT = "Lista de precios 2 (diciembre 2026)"
+LISTA_BADGE = "LISTA 2 · DIC 2026"
 
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
          "septiembre", "octubre", "noviembre", "diciembre"]
@@ -579,7 +579,7 @@ def crear_pdf():
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 13)
     pdf.set_xy(R - 56, 18.6)
-    pdf.cell(56, 5, "LISTA 2 - SEP 2026", align="C")
+    pdf.cell(56, 5, "LISTA 2 - DIC 2026", align="C")
     pdf.set_text_color(*gray)
     pdf.set_font("Helvetica", "", 8)
     pdf.set_xy(M, 26)
