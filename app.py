@@ -70,6 +70,12 @@ h3.sect {{ font-size:13px; text-transform:uppercase; letter-spacing:1px; color:{
 .push-note {{ background:{BRAND}; color:#fff; border-radius:8px; padding:12px 14px; font-size:14px; margin-bottom:10px; }}
 .warn-note {{ background:#FFF3DC; color:#8A5300; border-radius:8px; padding:10px 14px; font-size:13px; margin-bottom:10px; }}
 .info-note {{ background:{SOFT}; color:{MUTED}; border-radius:8px; padding:10px 14px; font-size:13px; margin-bottom:10px; }}
+.tip-note {{ background:{SOFT}; color:{INK}; border-left:4px solid {BRAND}; border-radius:8px; padding:10px 14px; font-size:14px; margin-bottom:10px; }}
+table.tier {{ width:100%; border-collapse:collapse; font-size:12px; text-align:center; }}
+table.tier th, table.tier td {{ padding:4px 2px; border-bottom:1px solid {LINE}; color:{INK}; }}
+table.tier th {{ color:{MUTED}; font-weight:600; }}
+table.tier tr.cur-row td {{ background:{SOFT}; }}
+table.tier td.cur {{ background:{BRAND}; color:#fff; font-weight:700; border-radius:4px; }}
 </style>
 """, unsafe_allow_html=True)
 
@@ -117,23 +123,27 @@ for desde, hasta, priv, terreno, constr, precio, activo, desplante in GRUPOS:
             "vendido": n in VENDIDOS, "entrega": entrega_de(n),
         }
 
-# Descuento (%) por tramo de enganche y plazo en meses 1..6 (índice 0..5).
-# Tabla "Beneficios por enganche anticipado" vigente desde el 15-oct-2026.
-# Enganches intermedios aplican el beneficio del tramo inferior inmediato
-# (ej. 45% de enganche usa la fila del tramo 40%). Enganche mínimo para
-# acceder a beneficios: 20%.
-TIERS = [95, 80, 60, 50, 40, 30, 20]
+# Descuento (%) por tramo de enganche (fila) y plazo en meses (índice 0 = 1 mes).
+# A mayor enganche, mayor descuento Y más meses disponibles: la longitud de cada
+# fila es el plazo máximo con beneficio para ese tramo.
+# Enganches intermedios (ej. 22%, 37%) aplican el tramo inferior inmediato.
+# Enganche mínimo: 15%.
+TIERS = [95, 90, 80, 70, 60, 50, 40, 30, 25, 20, 15]  # de mayor a menor
 MATRIZ = {
-    95: [10, 9, 8, 7, 6, 5],
-    80: [8, 7, 6, 5, 4, 3],
-    60: [6, 5, 4, 3, 2, 1],
-    50: [5, 4, 3, 2, 1, 1],
-    40: [4, 3, 2, 1, 1, 1],
-    30: [3, 2, 1, 1, 1, 1],
-    20: [2, 1, 1],  # 4, 5 y 6 meses: sin descuento
+    95: [10.5, 10.5, 10.5, 10, 9.5, 9, 8.5, 8, 7.5, 7, 6.75, 6.5, 6.25],
+    90: [9.5, 9.5, 9.5, 9, 8.5, 8, 7.5, 7, 6.5, 6, 5.75, 5.5, 5.25],
+    80: [8.5, 8.5, 8.5, 8, 7.5, 7, 6.5, 6, 5.5, 5, 4.75, 4.5, 4.25],
+    70: [7.5, 7.5, 7.5, 7, 6.5, 6, 5.5, 5, 4.5, 4, 3.75, 3.5, 3.25],
+    60: [6.5, 6.5, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 2.75, 2.5, 2.25],
+    50: [5.5, 5.5, 5.5, 5, 4.5, 4, 3.5, 3, 2.5, 2, 1.75, 1.5, 1.25],
+    40: [4.5, 4.5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.75, 0.5, 0.25],
+    30: [3.5, 3.5, 3.5, 3, 2.5, 2, 1.5, 1, 0.5],
+    25: [2.5, 2.5, 2.5, 2, 1.5, 1, 0.5],
+    20: [2, 2, 2, 1.5, 1, 0.5],
+    15: [1.5, 1.5, 1.5, 1, 0.5],
 }
-ENGANCHE_MIN = 20
-PLAZO_MAX = 6
+ENGANCHE_MIN = 15
+PLAZO_MAX = 13
 
 ACABADOS_TXT = ("Se entrega con pisos, closets, carpintería de cocina con barra de granito, "
                 "horno, campana, parrilla eléctrica y cancelería.")
@@ -160,20 +170,52 @@ def fecha_larga(d):
     return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
 
 
-def tramo_de(enganche):
+def pct_fmt(p):
+    """Porcentaje con hasta 2 decimales, sin ceros sobrantes (23.47, 30, 22.5)."""
+    return f"{p:.2f}".rstrip("0").rstrip(".")
+
+
+def tramo_de(enganche_pct):
     """Enganches intermedios aplican el beneficio del tramo inferior inmediato."""
-    aplicables = [t for t in TIERS if t <= enganche]
+    aplicables = [t for t in TIERS if t <= enganche_pct]
     return max(aplicables) if aplicables else None
 
 
-def obtener_descuento(enganche, plazo):
-    tramo = tramo_de(enganche)
-    if tramo is None:
-        return None, None
+def plazo_max_tramo(tramo):
+    return len(MATRIZ[tramo])
+
+
+def descuento_de(tramo, plazo):
+    """% de descuento del tramo para ese plazo (None si el plazo excede la fila)."""
     fila = MATRIZ.get(tramo, [])
-    if 1 <= plazo <= len(fila):
-        return fila[plazo - 1], tramo
-    return None, tramo
+    return fila[plazo - 1] if 1 <= plazo <= len(fila) else None
+
+
+def precio_final_de(lista, tramo, plazo):
+    d = descuento_de(tramo, plazo) or 0.0
+    return lista - round(lista * d / 100)
+
+
+def tramo_por_monto(monto, lista, plazo):
+    """Tramo más alto que el monto en pesos alcanza para ese plazo.
+
+    El % de enganche se mide sobre el precio final (ya con descuento), y el
+    descuento depende del tramo; por eso se prueba cada tramo de mayor a menor.
+    """
+    for t in TIERS:
+        if plazo <= plazo_max_tramo(t):
+            minimo = round(precio_final_de(lista, t, plazo) * t / 100)
+            if monto >= minimo:
+                return t
+    return None
+
+
+def siguiente_tramo(tramo, plazo):
+    """Primer tramo superior que ofrece beneficio para ese plazo."""
+    for t in sorted(TIERS):
+        if t > tramo and plazo <= plazo_max_tramo(t):
+            return t
+    return None
 
 
 # ==============================================================================
@@ -214,16 +256,67 @@ else:
     con_estancia = False
     st.sidebar.caption("La estancia no está disponible para este lote (prototipo C, lotes 34-37).")
 
-col_a, col_b = st.sidebar.columns(2)
-with col_a:
-    enganche_pct = st.number_input("% de enganche", min_value=ENGANCHE_MIN, max_value=100,
-                                    value=30, step=5)
-with col_b:
-    plazo_meses = st.selectbox("Plazo (meses)", list(range(1, PLAZO_MAX + 1)), index=2)
+# Precio base (necesario antes del enganche cuando se captura por monto)
+precio_casa = lote["precio"]  # precio de lista oficial, el que sube cada 3 ventas
+monto_estancia = ESTANCIA_PRECIO if con_estancia else 0
+precio_lista = precio_casa + monto_estancia  # base sobre la que se calcula el descuento
 
+# --- Enganche: por porcentaje o por monto en pesos ---
+st.sidebar.markdown("**Enganche**")
+modo_enganche = st.sidebar.radio("Definir enganche por", ["Porcentaje", "Monto en pesos"],
+                                 horizontal=True, label_visibility="collapsed")
+error_enganche = None
+
+if modo_enganche == "Porcentaje":
+    enganche_in = st.sidebar.number_input("% de enganche", min_value=ENGANCHE_MIN, max_value=100,
+                                          value=30, step=1)
+    tramo_aplicado = tramo_de(enganche_in)
+    opciones_plazo = list(range(1, plazo_max_tramo(tramo_aplicado) + 1))
+else:
+    monto_in = st.sidebar.number_input("Monto de enganche (MXN)", min_value=0,
+                                       max_value=int(precio_lista), value=1000000, step=10000,
+                                       format="%d")
+    opciones_plazo = [p for p in range(1, PLAZO_MAX + 1)
+                      if tramo_por_monto(monto_in, precio_lista, p) is not None]
+    if not opciones_plazo:
+        minimo = round(precio_final_de(precio_lista, ENGANCHE_MIN, 1) * ENGANCHE_MIN / 100)
+        error_enganche = (f"El monto es menor al enganche mínimo ({ENGANCHE_MIN}%, "
+                          f"aprox. {money(minimo)}). Aumenta el monto para cotizar.")
+        opciones_plazo = [1]
+
+# Plazo: solo los meses que tienen descuento para ese enganche (a mayor enganche, más meses)
+if "plazo_sel" not in st.session_state:
+    st.session_state.plazo_sel = 6
+plazo_ajustado_desde = None
+if st.session_state.plazo_sel not in opciones_plazo:
+    plazo_ajustado_desde = st.session_state.plazo_sel
+    st.session_state.plazo_sel = opciones_plazo[-1]
+plazo_meses = st.sidebar.selectbox("Plazo (meses)", opciones_plazo, key="plazo_sel")
+
+# --- Resolución del descuento, enganche y equivalencias ---
+if modo_enganche == "Porcentaje":
+    enganche_pct = float(enganche_in)
+    descuento_pct = descuento_de(tramo_aplicado, plazo_meses)
+    precio_final = precio_final_de(precio_lista, tramo_aplicado, plazo_meses)
+    monto_enganche = round(precio_final * enganche_pct / 100)
+else:
+    tramo_aplicado = None if error_enganche else tramo_por_monto(monto_in, precio_lista, plazo_meses)
+    descuento_pct = descuento_de(tramo_aplicado, plazo_meses) if tramo_aplicado else None
+    precio_final = precio_final_de(precio_lista, tramo_aplicado, plazo_meses) if tramo_aplicado else precio_lista
+    monto_enganche = int(monto_in)
+    enganche_pct = monto_enganche / precio_final * 100
+    if not error_enganche and monto_enganche > precio_final:
+        error_enganche = "El enganche no puede ser mayor al precio final de la casa."
+
+if modo_enganche == "Porcentaje":
+    st.sidebar.caption(f"Equivale a **{money(monto_enganche)}** de enganche.")
+elif not error_enganche:
+    st.sidebar.caption(f"Equivale a **{pct_fmt(enganche_pct)}%** del precio final.")
+if plazo_ajustado_desde:
+    st.sidebar.caption(f"Plazo ajustado: con este enganche el máximo con descuento es {plazo_meses} meses.")
 st.sidebar.caption(
-    "Los enganches entre tramos (95/80/60/50/40/30/20%) aplican el beneficio "
-    "del tramo inferior inmediato. Enganche mínimo para acceder a beneficios: 20%."
+    "A mayor enganche, mayor descuento y más meses con descuento. Los enganches entre "
+    f"tramos aplican el tramo inferior inmediato. Enganche mínimo: {ENGANCHE_MIN}%."
 )
 
 # Fecha de liquidación: se llena sola con la entrega del lote seleccionado,
@@ -240,19 +333,33 @@ st.sidebar.caption('Se llena con la entrega estimada del lote. Edítala si el ac
 # ==============================================================================
 # CÁLCULOS
 # ==============================================================================
-descuento_pct, tramo_aplicado = obtener_descuento(enganche_pct, plazo_meses)
 hay_desc = descuento_pct is not None
 descuento_pct_val = descuento_pct or 0.0
-tramo_distinto = tramo_aplicado is not None and tramo_aplicado != enganche_pct
+tramo_distinto = tramo_aplicado is not None and abs(tramo_aplicado - enganche_pct) > 0.005
+enganche_txt = pct_fmt(enganche_pct)
 
-precio_casa = lote["precio"]  # precio de lista oficial, el que sube cada 3 ventas
-monto_estancia = ESTANCIA_PRECIO if con_estancia else 0
-precio_lista = precio_casa + monto_estancia  # base sobre la que se calcula el descuento
 constr_mostrada = lote["constr"] + (ESTANCIA_CONSTR_EXTRA if con_estancia else 0)
-monto_descuento = round(precio_lista * descuento_pct_val / 100)
-precio_final = precio_lista - monto_descuento
-monto_enganche = round(precio_final * enganche_pct / 100)
+monto_descuento = precio_lista - precio_final
 saldo_final = precio_final - monto_enganche
+
+# Aviso de siguiente tramo: cuánto más de enganche sube el descuento
+aviso_tramo = None
+t_sig = siguiente_tramo(tramo_aplicado, plazo_meses) if tramo_aplicado else None
+if t_sig:
+    final_sig = precio_final_de(precio_lista, t_sig, plazo_meses)
+    extra_sig = round(final_sig * t_sig / 100) - monto_enganche
+    if extra_sig > 0:
+        d_sig = descuento_de(t_sig, plazo_meses)
+        meses_sig = plazo_max_tramo(t_sig)
+        aviso_tramo = (
+            f"Con <strong>{money(extra_sig)} más de enganche</strong> (llegando al {t_sig}%), el descuento "
+            f"sube de {pct_txt(descuento_pct_val)} a {pct_txt(d_sig)} y el precio final baja "
+            f"{money(precio_final - final_sig)}"
+        )
+        if meses_sig > plazo_max_tramo(tramo_aplicado):
+            aviso_tramo += f". Además, el plazo con descuento llega hasta {meses_sig} meses."
+        else:
+            aviso_tramo += "."
 
 base_pago = monto_enganche // plazo_meses
 pagos = [base_pago] * plazo_meses
@@ -300,11 +407,8 @@ if hay_desc:
     base_desc_txt = "el subtotal (casa + estancia)" if con_estancia else "el precio de lista"
     desc_label = f'Descuento por enganche y plazo <span class="small">{pct_txt(descuento_pct_val)} sobre {base_desc_txt}{tramo_nota}</span>'
     desc_val = f'<span class="disc">-{money(monto_descuento)}</span>'
-elif tramo_aplicado is None:
-    desc_label = 'Descuento por enganche y plazo <span class="small">Enganche mínimo para acceder a beneficios: 20%</span>'
-    desc_val = "$0"
 else:
-    desc_label = f'Descuento por enganche y plazo <span class="small">Esta combinación no tiene descuento en la tabla vigente{tramo_nota}</span>'
+    desc_label = f'Descuento por enganche y plazo <span class="small">Enganche mínimo para acceder a beneficios: {ENGANCHE_MIN}%</span>'
     desc_val = "$0"
 
 if plazo_meses == 1:
@@ -337,7 +441,7 @@ doc_html = f"""
     {'<tr style="background:var(--soft); font-weight:700"><td>Subtotal (casa + estancia)</td><td>' + money(precio_lista) + '</td></tr>' if con_estancia else ''}
     <tr><td>{desc_label}</td><td>{desc_val}</td></tr>
     <tr class="final"><td>Precio final</td><td>{money(precio_final)}</td></tr>
-    <tr><td>Enganche <span class="small">{enganche_pct}% del precio final</span></td><td>{money(monto_enganche)}</td></tr>
+    <tr><td>Enganche <span class="small">{enganche_txt}% del precio final</span></td><td>{money(monto_enganche)}</td></tr>
     <tr><td>Saldo a liquidar</td><td>{money(saldo_final)}</td></tr>
   </table>
   <h3 class="sect">Plan de pago del enganche</h3>
@@ -366,13 +470,29 @@ with col_izq:
             unsafe_allow_html=True,
         )
 
-    if not hay_desc:
-        if tramo_aplicado is None:
-            msg = "El enganche capturado es menor al mínimo (20%) para acceder a beneficios."
-        else:
-            msg = (f"Con {plazo_meses} meses de plazo, el tramo de {tramo_aplicado}% no tiene "
-                   "descuento en la tabla vigente. Confírmalo antes de ofrecerlo.")
-        st.markdown(f'<div class="warn-note">{msg}</div>', unsafe_allow_html=True)
+    if error_enganche:
+        st.markdown(f'<div class="warn-note">{error_enganche}</div>', unsafe_allow_html=True)
+
+    if aviso_tramo:
+        st.markdown(f'<div class="tip-note">{aviso_tramo}</div>', unsafe_allow_html=True)
+
+    with st.expander("Ver tabla de descuentos por enganche y plazo"):
+        encabezado = "".join(f"<th>{m}</th>" for m in range(1, PLAZO_MAX + 1))
+        filas_tabla = ""
+        for t in TIERS:
+            celdas = ""
+            for m in range(1, PLAZO_MAX + 1):
+                d = descuento_de(t, m)
+                actual = (t == tramo_aplicado and m == plazo_meses)
+                celdas += (f'<td class="{"cur" if actual else ""}">{pct_txt(d) if d is not None else "·"}</td>')
+            fila_cls = "cur-row" if t == tramo_aplicado else ""
+            filas_tabla += f'<tr class="{fila_cls}"><th>{t}%</th>{celdas}</tr>'
+        st.markdown(
+            f'<table class="tier"><tr><th>Enganche</th>{encabezado}</tr>{filas_tabla}</table>'
+            '<div style="font-size:12px;color:#5C6D78;margin-top:6px">Columnas = meses de plazo. '
+            'El punto (·) indica que ese plazo ya no tiene descuento para ese enganche.</div>',
+            unsafe_allow_html=True,
+        )
 
     fin = datetime(fecha_cot.year, fecha_cot.month, 1)
     mm = fin.month - 1 + plazo_meses
@@ -400,7 +520,7 @@ with col_izq:
         faltan.append("cliente")
     if not asesor.strip():
         faltan.append("asesor")
-    puede_descargar = not faltan and not vendido
+    puede_descargar = not faltan and not vendido and not error_enganche
 
     if faltan:
         st.info("Para descargar falta: " + " y ".join(faltan) + ".")
@@ -427,6 +547,9 @@ def nombre_archivo():
 
 def crear_pdf():
     pdf = CotizacionPDF(format="Letter")
+    # Sin salto automático: el contenido se posiciona a mano y siempre debe
+    # quedar en UNA hoja (con 13 pagos + estancia llega cerca del margen inferior).
+    pdf.set_auto_page_break(auto=False)
     pdf.add_page()
     W = pdf.w
     M = 18
@@ -521,13 +644,11 @@ def crear_pdf():
         label_desc = f"Descuento por enganche y plazo ({descuento_pct_val:g}%)"
         if tramo_distinto:
             label_desc += f" - tramo aplicado: {tramo_aplicado}%"
-    elif tramo_aplicado is None:
-        label_desc = "Descuento por enganche y plazo (enganche menor al minimo de 20%)"
     else:
-        label_desc = "Descuento por enganche y plazo (sin descuento en esta combinacion)"
+        label_desc = f"Descuento por enganche y plazo (enganche menor al minimo de {ENGANCHE_MIN}%)"
     filas_eco.append((label_desc, ("-" + money(monto_descuento)) if hay_desc else "$0", False, red))
     filas_eco.append(("Precio final", money(precio_final), True, None))
-    filas_eco.append((f"Enganche ({enganche_pct}% del precio final)", money(monto_enganche), False, None))
+    filas_eco.append((f"Enganche ({enganche_txt}% del precio final)", money(monto_enganche), False, None))
     filas_eco.append(("Saldo a liquidar", money(saldo_final), False, None))
 
     for label, val, strong, color in filas_eco:
@@ -558,7 +679,7 @@ def crear_pdf():
     pdf.cell(0, 6, resumen_pagos)
     y += 5
 
-    ncols = PLAZO_MAX  # plazo max 6 meses: siempre cabe en un solo renglon
+    ncols = 5  # hasta 13 pagos = 3 renglones
     cw = (R - M) / ncols
     ch = 8
     for i, p in enumerate(pagos):
