@@ -80,27 +80,27 @@ table.tier td.cur {{ background:{BRAND}; color:#fff; font-weight:700; border-rad
 """, unsafe_allow_html=True)
 
 # ==============================================================================
-# DATOS DEL PROYECTO — LISTA DE PRECIOS 3 (vigente desde la 6ª venta, 30-nov-2026)
+# DATOS DEL PROYECTO — LISTA DE PRECIOS 2 (TEMPORAL: excepción lote 24; la vigente es la Lista 3)
 # ==============================================================================
 # desplante = m² de planta baja del prototipo (Memorándum Ananda): A = 82.04, C = 74.12
 # patio = privativo - desplante
 GRUPOS = [
     # (desde, hasta, priv, terreno, constr, precio, activo, desplante)
-    (1,  4,  147, 239.32, 128.8, 3623796, False, 82.04),
-    (5,  11, 161, 262.11, 128.8, 3623796, False, 82.04),
-    (23, 29, 161, 262.11, 128.8, 3623796, True,  82.04),
-    (30, 33, 147, 239.32, 128.8, 3564386, True,  82.04),
-    (34, 37, 133, 216.53, 120.8, 3398716, True,  74.12),
-    (38, 44, 161, 262.11, 128.8, 3623796, True,  82.04),
+    (1,  4,  147, 239.32, 128.8, 3518249, False, 82.04),
+    (5,  11, 161, 262.11, 128.8, 3518249, False, 82.04),
+    (23, 29, 161, 262.11, 128.8, 3518249, True,  82.04),
+    (30, 33, 147, 239.32, 128.8, 3460569, True,  82.04),
+    (34, 37, 133, 216.53, 120.8, 3299724, True,  74.12),
+    (38, 44, 161, 262.11, 128.8, 3518249, True,  82.04),
 ]
-VENDIDOS = {23, 24, 26, 29, 33, 37, 44}
+VENDIDOS = {23, 26, 29, 33, 37, 44}  # 24 liberado temporalmente (se vendió a Lista 2)
 
 # La lista cambia cada 3 ventas; la siguiente lista sube 3% sobre la actual.
-VENDIDOS_AL_INICIO_DE_LISTA = 6   # vendidos cuando arrancó la Lista 3
+VENDIDOS_AL_INICIO_DE_LISTA = 4   # TEMPORAL: hace que el lote 24 cuente como la 6ª venta (aviso '1 venta más')
 VENTAS_POR_LISTA = 3
 INCREMENTO_SIGUIENTE = 1.03
-LISTA_TXT = "Lista de precios 3 (diciembre 2026)"
-LISTA_BADGE = "LISTA 3 · DIC 2026"
+LISTA_TXT = "Lista de precios 2 (diciembre 2026)"
+LISTA_BADGE = "LISTA 2 · DIC 2026"
 
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
          "septiembre", "octubre", "noviembre", "diciembre"]
@@ -367,7 +367,7 @@ pagos[-1] = monto_enganche - base_pago * (plazo_meses - 1)
 
 fliq_txt = fliq.strip() or lote["entrega"]["txt"]
 
-# Escalón a la siguiente lista (Lista 4 = Lista 3 + 3%)
+# Escalón a la siguiente lista (Lista 3 = Lista 2 + 3%)
 restantes = VENTAS_POR_LISTA - (len(VENDIDOS) - VENDIDOS_AL_INICIO_DE_LISTA)
 mostrar_escalon = 1 <= restantes <= VENTAS_POR_LISTA
 if mostrar_escalon:
@@ -579,7 +579,7 @@ def crear_pdf():
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 13)
     pdf.set_xy(R - 56, 18.6)
-    pdf.cell(56, 5, "LISTA 3 - DIC 2026", align="C")
+    pdf.cell(56, 5, "LISTA 2 - DIC 2026", align="C")
     pdf.set_text_color(*gray)
     pdf.set_font("Helvetica", "", 8)
     pdf.set_xy(M, 26)
@@ -632,7 +632,7 @@ def crear_pdf():
     pdf.set_xy(M, y)
     pdf.set_font("Helvetica", "B", 10)
     pdf.set_text_color(*blue)
-    pdf.cell(0, 6, "CONDICIONES ECONOMICAS - LISTA DE PRECIOS 3")
+    pdf.cell(0, 6, "CONDICIONES ECONOMICAS - LISTA DE PRECIOS 2")
     y += 8
 
     rh = 8.5
